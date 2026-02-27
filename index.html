@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wiring an appropriate electric circuit, understanding the basic principle used for 2-way and 3-way control of load</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #f8fafc; font-family: system-ui; }
+        .station { 
+            background: white; border: 2px solid #e2e8f0; border-radius: 8px; 
+            padding: 20px; display: flex; flex-direction: column; align-items: center;
+            min-height: 200px; justify-content: center; position: relative;
+        }
+        .terminal { 
+            width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff;
+            cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: 0.2s;
+            z-index: 20;
+        }
+        .terminal:hover { transform: scale(1.2); }
+        .terminal.selected { ring: 4px solid #3b82f6; background-color: #3b82f6 !important; }
+        
+        #svg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .wire { fill: none; stroke-width: 5; stroke: #cbd5e1; stroke-linecap: round; transition: stroke 0.3s ease; }
+        .wire-live { stroke: #ef4444 !important; stroke-dasharray: 10; animation: flow 0.5s linear infinite; }
+        .wire-neutral { stroke: #3b82f6 !important; }
+        
+        @keyframes flow { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+        .bulb-on { filter: drop-shadow(0 0 30px #facc15); fill: #facc15 !important; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-btn.active { border-bottom: 3px solid #2563eb; color: #2563eb; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
+        th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
+        th { background-color: #f1f5f9; text-transform: uppercase; }
+    </style>
+</head>
+<body class="p-8">
+
+    <div class="max-w-6xl mx-auto mb-6 flex justify-between items-end border-b-2 border-blue-600 pb-4">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 uppercase">2-Way & 3-Way Load Control Analysis</h1>
+            <p class="text-sm text-slate-500 font-semibold">Department of Physics | Dr Shivkumar Math</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="resetLab()" class="bg-rose-500 text-white px-4 py-2 rounded font-bold text-xs uppercase">Reset Lab</button>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto relative h-[500px]">
+        <svg id="svg-layer"></svg>
+
+        <div class="grid grid-cols-3 gap-8 mb-8">
+            <div class="station">
+                <span class="text-[10px] font-bold text-slate-400 mb-4">1. POWER SOURCE</span>
+                <div class="flex flex-col gap-8">
+                    <div class="flex items-center gap-4"><div id="term-L" class="terminal bg-red-600"></div><b class="text-red-600">LIVE</b></div>
+                    <div class="flex items-center gap-4"><div id="term-N" class="terminal bg-blue-600"></div><b class="text-blue-600">NEUTRAL</b></div>
+                </div>
+            </div>
+            <div class="col-span-2 station flex-row gap-20">
+                <div class="text-center">
+                    <span class="text-[10px] font-bold text-slate-400 mb-4 block">2. LOAD A</span>
+                    <svg id="bulb1" class="w-16 h-16 mx-auto mb-4 text-slate-200" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.477.859h4z"></path></svg>
+                    <div class="flex gap-8"><div id="term-L1A" class="terminal bg-slate-300"></div><div id="term-L1B" class="terminal bg-slate-300"></div></div>
+                </div>
+                <div class="text-center">
+                    <span class="text-[10px] font-bold text-slate-400 mb-4 block">3. LOAD B</span>
+                    <svg id="bulb2" class="w-16 h-16 mx-auto mb-4 text-slate-200" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.477.859h4z"></path></svg>
+                    <div class="flex gap-8"><div id="term-L2A" class="terminal bg-slate-300"></div><div id="term-L2B" class="terminal bg-slate-300"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-8">
+            <div class="station" onclick="flip('A')">
+                <span class="text-[10px] font-bold text-slate-400 mb-4 uppercase">4. 2-Way Switch A</span>
+                <div class="w-24 h-28 border-2 bg-slate-50 relative rounded cursor-pointer">
+                    <div id="term-A-COM" class="terminal absolute -left-3 top-10 bg-slate-800"></div>
+                    <div id="term-A-L1" class="terminal absolute -right-3 top-2 bg-slate-500"></div>
+                    <div id="term-A-L2" class="terminal absolute -right-3 bottom-2 bg-slate-500"></div>
+                    <div id="blade-A" class="absolute left-2 top-11 w-12 h-1 bg-blue-600 origin-left rotate-[25deg] transition-all"></div>
+                </div>
+            </div>
+            <div class="station" onclick="flip('I')">
+                <span class="text-[10px] font-bold text-slate-400 mb-4 uppercase">5. Intermediate Switch</span>
+                <div class="w-32 h-28 border-2 bg-slate-50 relative rounded cursor-pointer">
+                    <div id="term-I1" class="terminal absolute -left-3 top-2 bg-slate-500"></div>
+                    <div id="term-I2" class="terminal absolute -left-3 bottom-2 bg-slate-500"></div>
+                    <div id="term-I3" class="terminal absolute -right-3 top-2 bg-slate-500"></div>
+                    <div id="term-I4" class="terminal absolute -right-3 bottom-2 bg-slate-500"></div>
+                    <div id="blade-I1" class="absolute left-4 top-4 w-14 h-1 bg-blue-400"></div>
+                    <div id="blade-I2" class="absolute left-4 bottom-4 w-14 h-1 bg-blue-400"></div>
+                </div>
+            </div>
+            <div class="station" onclick="flip('B')">
+                <span class="text-[10px] font-bold text-slate-400 mb-4 uppercase">6. 2-Way Switch B</span>
+                <div class="w-24 h-28 border-2 bg-slate-50 relative rounded cursor-pointer">
+                    <div id="term-B-COM" class="terminal absolute -right-3 top-10 bg-slate-800"></div>
+                    <div id="term-B-L1" class="terminal absolute -left-3 top-2 bg-slate-500"></div>
+                    <div id="term-B-L2" class="terminal absolute -left-3 bottom-2 bg-slate-500"></div>
+                    <div id="blade-B" class="absolute right-2 top-11 w-12 h-1 bg-blue-600 origin-right -rotate-[25deg] transition-all"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto mt-12 bg-white border rounded-lg overflow-hidden shadow-sm">
+        <div class="flex border-b bg-slate-50">
+            <button onclick="openTab('wiring')" id="btn-wiring" class="tab-btn active px-6 py-3 text-xs font-bold uppercase tracking-wider">Wiring Guide</button>
+            <button onclick="openTab('theory')" id="btn-theory" class="tab-btn px-6 py-3 text-xs font-bold uppercase tracking-wider">Theory of the Experiment</button>
+        </div>
+        
+        <div id="wiring" class="tab-content active p-6">
+            <h3 class="font-bold text-emerald-700 underline mb-2 uppercase text-xs">Steps to Succeed</h3>
+            <ul class="text-[12px] space-y-2 text-slate-600">
+                <li>1. <b>Neutral (Blue):</b> Connect Source (N) to Bulb A (Right terminal), then connect Bulb A to Bulb B (Right).</li>
+                <li>2. <b>Live (Red):</b> Connect Source (L) to Switch A Common (Left terminal).</li>
+                <li>3. <b>The Loop:</b> Connect Switch A (Right terminals) to Intermediate (Left terminals), and Intermediate (Right) to Switch B (Left).</li>
+                <li>4. <b>Load Return:</b> Connect Switch B Common (Right) to Bulb A (Left), then Bulb A to Bulb B (Left).</li>
+            </ul>
+        </div>
+
+        <div id="theory" class="tab-content p-6">
+            <div class="grid grid-cols-2 gap-8">
+                <div class="text-[12px] leading-relaxed text-slate-600 space-y-4">
+                    <h3 class="font-bold text-blue-700 underline mb-2 uppercase text-xs">Conceptual Overview</h3>
+                    <p>Controlling a load from three different locations requires an <b>Intermediate Switch</b> connected between two 2-way switches. The 2-way switches handle the power entry and exit, while the intermediate switch acts as a <b>reversing crossover</b>.</p>
+                    
+                    <p>When the intermediate switch is flipped, it swaps the internal path of the traveler wires. This allows any switch in the sequence to toggle the current flow regardless of the state of the other two switches.</p>
+                    
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 mb-2 uppercase text-xs">Observation Table</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Sl. No</th>
+                                <th>Switch A</th>
+                                <th>Intermediate Switch</th>
+                                <th>Switch B</th>
+                                <th>Load Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>1</td><td>UP</td><td>STRAIGHT</td><td>UP</td><td>OFF</td></tr>
+                            <tr><td>2</td><td>DOWN</td><td>STRAIGHT</td><td>UP</td><td>ON</td></tr>
+                            <tr><td>3</td><td>DOWN</td><td>CROSS</td><td>UP</td><td>OFF</td></tr>
+                            <tr><td>4</td><td>DOWN</td><td>CROSS</td><td>DOWN</td><td>ON</td></tr>
+                            <tr><td>5</td><td>UP</td><td>CROSS</td><td>DOWN</td><td>OFF</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="text-[10px] mt-4 text-slate-500"><i>*Note: Load status depends on the specific crossover wiring path. Any change in one switch flips the previous status.</i></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let conns = []; let startPoint = null;
+        let states = { A: 'L1', B: 'L1', I: 'UP' };
+
+        document.querySelectorAll('.terminal').forEach(t => {
+            t.onclick = (e) => {
+                e.stopPropagation();
+                if(!startPoint) { startPoint = t; t.classList.add('selected'); }
+                else { if(startPoint.id !== t.id) { conns.push([startPoint.id, t.id]); drawAll(); }
+                startPoint.classList.remove('selected'); startPoint = null; }
+            };
+        });
+
+        function openTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('btn-' + tabId).classList.add('active');
+        }
+
+        function drawAll() {
+            const svg = document.getElementById('svg-layer');
+            svg.innerHTML = '';
+            
+            let lks = [...conns, ['term-L1A','term-L1B'],['term-L2A','term-L2B']];
+            lks.push(['term-A-COM', states.A === 'L1' ? 'term-A-L1' : 'term-A-L2']);
+            lks.push(['term-B-COM', states.B === 'L1' ? 'term-B-L1' : 'term-B-L2']);
+            if(states.I === 'UP') lks.push(['term-I1','term-I3'],['term-I2','term-I4']);
+            else lks.push(['term-I1','term-I4'],['term-I2','term-I3']);
+
+            const liveSet = getConnected('term-L', lks);
+            const neutralSet = getConnected('term-N', lks);
+            const isPowered = liveSet.has('term-N');
+
+            conns.forEach(c => {
+                const b1 = document.getElementById(c[0]).getBoundingClientRect();
+                const b2 = document.getElementById(c[1]).getBoundingClientRect();
+                const x1 = b1.left + b1.width/2 - 32, y1 = b1.top + b1.height/2 - 140;
+                const x2 = b2.left + b2.width/2 - 32, y2 = b2.top + b2.height/2 - 140;
+                
+                const p = document.createElementNS('http://www.w3.org','path');
+                p.setAttribute('d', `M ${x1} ${y1} Q ${(x1+x2)/2} ${(y1+y2)/2 - 40} ${x2} ${y2}`);
+                
+                let cls = 'wire';
+                if (liveSet.has(c[0]) && liveSet.has(c[1])) cls += ' wire-live';
+                else if (neutralSet.has(c[0]) && neutralSet.has(c[1])) cls += ' wire-neutral';
+                
+                p.setAttribute('class', cls);
+                svg.appendChild(p);
+            });
+
+            document.getElementById('bulb1').classList.toggle('bulb-on', isPowered);
+            document.getElementById('bulb2').classList.toggle('bulb-on', isPowered);
+        }
+
+        function getConnected(startNode, links) {
+            let q = [startNode], vis = new Set();
+            while(q.length) {
+                let n = q.shift(); vis.add(n);
+                links.forEach(l => {
+                    if(l[0] === n && !vis.has(l[1])) q.push(l[1]);
+                    if(l[1] === n && !vis.has(l[0])) q.push(l[0]);
+                });
+            }
+            return vis;
+        }
+
+        function flip(id) {
+            if(id === 'A') { states.A = (states.A === 'L1') ? 'L2' : 'L1'; document.getElementById('blade-A').style.transform = (states.A === 'L1') ? 'rotate(25deg)' : 'rotate(-25deg)'; }
+            else if(id === 'B') { states.B = (states.B === 'L1') ? 'L2' : 'L1'; document.getElementById('blade-B').style.transform = (states.B === 'L1') ? 'rotate(-25deg)' : 'rotate(25deg)'; }
+            else { states.I = (states.I === 'UP') ? 'X' : 'UP'; document.getElementById('blade-I1').style.transform = (states.I === 'UP') ? 'rotate(0)' : 'rotate(35deg)'; document.getElementById('blade-I2').style.transform = (states.I === 'UP') ? 'rotate(0)' : 'rotate(-35deg)'; }
+            drawAll();
+        }
+
+        function resetLab() { conns = []; drawAll(); }
+        window.onresize = drawAll; setTimeout(drawAll, 500);
+    </script>
+</body>
+</html>
